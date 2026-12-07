@@ -269,7 +269,12 @@ services:
       - stack-net
 
   # ── Conversation Memory (embedded LadybugDB — SINGLE instance; durable volume + S3 snapshot) ──
+  # Behind a profile: prod leaves it out (its image cannot be rebuilt while LadybugDB's extension server
+  # returns 404 for the vector extension), dev and local turn it on (Makefile). A prod env file brings it
+  # back with COMPOSE_PROFILES=conversation-memory. mcp-server and ingestion-engine call it only when
+  # CONVERSATION_MEMORY_URL is set, so without it those calls are skipped.
   conversation-memory:
+    profiles: ["conversation-memory"]
     image: ${IMAGE_REGISTRY}/${IMAGE_REPO_PREFIX}/${IMAGE_REPO_NAME:-plumbline-containers}:conversation-memory-${IMAGE_TAG:-latest}
     <<: *registry-image
     container_name: ${STACK_ENV:?STACK_ENV is unset - run through make up dev|local|prod}-conversation-memory
@@ -327,7 +332,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -362,7 +367,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -397,7 +402,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -432,7 +437,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -452,10 +457,10 @@ services:
   # No volumes: this service writes nothing to disk. State is Redis (cap, run state, trace) and Mongo
   # (repo + MCP lookup, run history, cached answers).
   #
-  # MCP grounding is NOT configured here. `resolveMcpCredentials` reads the publishing org's own
-  # `mcp_backend_address` from Mongo and only falls back to `MCP_BACKEND_ADDRESS` when an org carries
-  # none — so the address travels with the data, and a public HTTPS endpoint needs nothing on this
-  # network.
+  # MCP grounding is NOT configured here. `resolveMcpCredentials` dials `MCP_BACKEND_ADDRESS` from the
+  # env file when it is set (this deployment's own MCP), and otherwise the publishing org's
+  # `mcp_backend_address` from Mongo — so a deployment on its own database needs nothing here, and one
+  # sharing another's database (the dev stack) pins its own.
   public-agent-1:
     image: ${IMAGE_REGISTRY}/${IMAGE_REPO_PREFIX}/${IMAGE_REPO_NAME:-plumbline-containers}:public-agent-${IMAGE_TAG:-latest}
     <<: *registry-image
@@ -493,6 +498,31 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3200
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    networks:
+      - stack-net
+
+  # ── Precise Symbol Index (MCP over the tree-sitter + SCIP index on PostgreSQL) ──
+  #
+  # haproxy routes /symbol-index here. A compiled binary that writes nothing to disk: it reads the
+  # `scip_index`, `tree_sitter_index` and `lambdamart_results` databases on the postgres-db VM as
+  # `symbol_reader` (SCIP_INDEX_READER_PG_URL / TREE_SITTER_INDEX_READER_PG_URL /
+  # LAMBDAMART_RESULTS_READER_PG_URL in .db.env, the VM's internal address) and resolves the caller's
+  # MCP key in the admin database (MONGODB_URI, ADMIN_DATABASE_NAME, .db.env). It refuses to start
+  # unless every database's tables are readable as that role.
+  precise-symbol-index:
+    image: ${IMAGE_REGISTRY}/${IMAGE_REPO_PREFIX}/${IMAGE_REPO_NAME:-plumbline-containers}:precise-symbol-index-${IMAGE_TAG:-latest}
+    <<: *registry-image
+    container_name: ${STACK_ENV:?STACK_ENV is unset - run through make up dev|local|prod}-precise-symbol-index
+    restart: unless-stopped
+    env_file:
+      - .db.env
+    environment:
+      PORT: 3300
+    read_only: true
     deploy:
       resources:
         limits:
