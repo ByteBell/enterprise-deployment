@@ -332,7 +332,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -367,7 +367,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -402,7 +402,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
@@ -437,7 +437,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8g
+          memory: 12g
     networks:
       - stack-net
 
