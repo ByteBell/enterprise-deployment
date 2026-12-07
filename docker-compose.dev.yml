@@ -160,6 +160,9 @@ services:
          && apt-get update && apt-get install -y --no-install-recommends google-cloud-cli \
          && rm -rf /var/lib/apt/lists/*
     container_name: ${STACK_ENV:?STACK_ENV is unset - run through make up dev}-vm-worker
+    # The worker's name in `vm_jobs` and on its `language_vms` holds: the same after every restart, so a restarted
+    # worker finds its own unfinished jobs. A container's default host name is its id, new on every recreate.
+    hostname: ${STACK_ENV}-vm-worker
     restart: unless-stopped
     depends_on:
       source-deps:
