@@ -50,14 +50,20 @@ STACK_ENV     := $(if $(filter localhost,$(BB_ENV)),local,$(BB_ENV))
 export STACK_ENV
 # local and dev also get the Stack Settings page (docker-compose.stack-settings.yml mounts the Docker
 # socket into admin-server); prod never does.
+# local and dev also get the IAP tunnel to the postgres-db VM (docker-compose.postgres-iap-tunnel.yml): prod
+# runs inside that VM's network and dials it directly, so it never does either.
 # dev adds docker-compose.dev.yml, which runs the monorepo's source in place of the images.
 # local adds docker-compose.local-storage.yml, which mounts temp/ into public-agent for its local archive.
 # prod adds docker-compose.vm-worker.yml only when its env file sets VM_WORKER_SSH_USER (the GCP application
 # server; see deployment.md). Read from the file here: the env file is included below, after this line.
 VM_WORKER_ON     := $(if $(filter prod,$(BB_ENV)),$(shell grep -qE '^[[:space:]]*VM_WORKER_SSH_USER=.' $(ENV_FILE) 2>/dev/null && echo yes))
+# local adds docker-compose.vm-worker-local.yml only when its env file sets VM_WORKER_KEY_FILE (the vm-worker
+# service-account key). That worker runs the jobs its own stack sends; the paid-plan preparation sweep is NOT among
+# them: it runs on production only.
+VM_WORKER_LOCAL_ON := $(if $(filter localhost,$(BB_ENV)),$(shell grep -qE '^[[:space:]]*VM_WORKER_KEY_FILE=.' $(ENV_FILE) 2>/dev/null && echo yes))
 # prod adds docker-compose.tls.yml (HTTPS on haproxy) only when its env file sets TLS_CERT_FILE.
 TLS_ON           := $(if $(filter prod,$(BB_ENV)),$(shell grep -qE '^[[:space:]]*TLS_CERT_FILE=.' $(ENV_FILE) 2>/dev/null && echo yes))
-COMPOSE_FILE     := docker-compose.yml$(if $(filter prod,$(BB_ENV)),,:docker-compose.stack-settings.yml)$(if $(filter dev,$(BB_ENV)),:docker-compose.dev.yml)$(if $(LOCAL_DB_ENV_FILE),:docker-compose.local-db.yml)$(if $(filter localhost,$(BB_ENV)),:docker-compose.local-storage.yml)$(if $(VM_WORKER_ON),:docker-compose.vm-worker.yml)$(if $(TLS_ON),:docker-compose.tls.yml)
+COMPOSE_FILE     := docker-compose.yml$(if $(filter prod,$(BB_ENV)),,:docker-compose.stack-settings.yml:docker-compose.postgres-iap-tunnel.yml)$(if $(filter dev,$(BB_ENV)),:docker-compose.dev.yml)$(if $(LOCAL_DB_ENV_FILE),:docker-compose.local-db.yml)$(if $(filter localhost,$(BB_ENV)),:docker-compose.local-storage.yml)$(if $(VM_WORKER_ON),:docker-compose.vm-worker.yml)$(if $(VM_WORKER_LOCAL_ON),:docker-compose.vm-worker-local.yml)$(if $(TLS_ON),:docker-compose.tls.yml)
 export COMPOSE_FILE
 # conversation-memory sits behind a compose profile (docker-compose.yml): dev and local run it, prod does
 # not. Not exported for prod, so a prod env file's own COMPOSE_PROFILES=conversation-memory still counts.

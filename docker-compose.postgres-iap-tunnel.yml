@@ -1,0 +1,48 @@
+# =============================================================================
+# The IAP tunnel to the postgres-db VM — every environment but prod
+# =============================================================================
+# Layered on docker-compose.yml by the Makefile (COMPOSE_FILE) for local and dev, never for prod.
+#
+# The three *_READER_PG_URL in .db.env name the postgres-db VM by its GCP-internal address. Production
+# runs on a VM in that network and dials it directly. A stack on a laptop cannot, so this file adds a
+# container holding `gcloud compute start-iap-tunnel` to that VM's port 5432, reachable on the stack
+# network as `postgres-iap-tunnel:5432`. public-agent and precise-symbol-index dial through it when that
+# name resolves and the URL names a private address
+# (the-postgres-vm-address-direct-or-through-the-stacks-iap-tunnel.ts in each). Production never has
+# the name, so it always dials the URL as written: .db.env is the same file everywhere.
+#
+# Credentials: the host user's own gcloud login, mounted read-only. Only the login files are copied
+# into the container (the folder also holds gigabytes of logs and gcloud's own virtualenv), so the
+# container's token refreshes never write to the host's folder. The login must be allowed to open an
+# IAP tunnel to postgres-db, as the harness's Stage 2 tunnel already is (harness_experiment/fourstages/steps.md).
+services:
+  postgres-iap-tunnel:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+    container_name: ${STACK_ENV:?STACK_ENV is unset - run through make up dev|local}-postgres-iap-tunnel
+    restart: unless-stopped
+    volumes:
+      - ${HOME}/.config/gcloud:/gcloud-of-the-host:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        rm -rf /tmp/gcloud && mkdir -p /tmp/gcloud
+        cd /gcloud-of-the-host
+        cp -R credentials.db access_tokens.db active_config configurations legacy_credentials /tmp/gcloud/
+        export CLOUDSDK_CONFIG=/tmp/gcloud
+        exec gcloud compute start-iap-tunnel postgres-db 5432 --local-host-port=0.0.0.0:5432 --project ancient-blade-473009-k2 --zone us-east4-c
+    networks:
+      - stack-net
+
+  # Started after the tunnel, so the name already resolves when each one first asks.
+  public-agent-1:
+    depends_on:
+      postgres-iap-tunnel:
+        condition: service_started
+  public-agent-2:
+    depends_on:
+      postgres-iap-tunnel:
+        condition: service_started
+  precise-symbol-index:
+    depends_on:
+      postgres-iap-tunnel:
+        condition: service_started

@@ -33,6 +33,9 @@ services:
       USER: ${VM_WORKER_SSH_USER:?VM_WORKER_SSH_USER is unset - the VMs' login user, in the env file}
       LOGNAME: ${VM_WORKER_SSH_USER}
       VM_WORKER_MCP_FORWARD_TO: haproxy:80
+      # `prod` turns on the paid-plan preparation sweep (prepare each repository for the Plumbline review,
+      # email its owner). It runs ON PRODUCTION ONLY: a local or dev worker never sweeps. Do not remove.
+      STACK_ENV: ${STACK_ENV}
     volumes:
       - ./.db.env:/kube-package/enterprise-deployment/.db.env:ro
       - ./llm:/kube-package/enterprise-deployment/llm:ro

@@ -1,0 +1,60 @@
+# =============================================================================
+# vm-worker on the local stack (this laptop)
+# =============================================================================
+# The worker runs here, as a container of the local stack. For each job public-agent sends it (at
+# ISSUE_VM_WORKER_URL, http://vm-worker:7071) it starts the right GCP VM with gcloud — a language VM
+# that builds the SCIP / tree-sitter index, or a code-tool VM — and reaches that VM's job API through
+# one SSH tunnel per VM, which also carries this stack's Plumbline MCP back to the VM. The VMs write
+# their results into Postgres themselves, from inside GCP. (In production the worker runs on the GCP
+# server and reaches the VMs by internal IP instead: docker-compose.vm-worker.yml.)
+#
+# The Makefile adds this file for `local` only when the env file sets VM_WORKER_KEY_FILE.
+#
+# THE PAID-PLAN PREPARATION SWEEP DOES NOT RUN HERE. It prepares every paid repository for the
+# Plumbline review and emails its owner, and it runs ON PRODUCTION ONLY (STACK_ENV=prod): this stack
+# reads the production MongoDB, so a sweep from here would start VMs and email customers from a laptop.
+# This worker runs only the jobs this stack sends it. Its start line says "preparation sweep OFF".
+#
+# Differences from the production worker:
+#   - Image `vm-worker-local`, built on this machine from docker/vm-worker.Dockerfile.
+#   - Signs in with the vm-worker service-account key (VM_WORKER_KEY_FILE), as the dev worker does; a
+#     laptop has no GCP metadata server to sign in through.
+#   - STACK_ENV is `local`, so the sweep stays off.
+services:
+  vm-worker:
+    image: ${IMAGE_REGISTRY}/${IMAGE_REPO_PREFIX}/${IMAGE_REPO_NAME:-plumbline-containers}:vm-worker-${IMAGE_TAG:-local}
+    pull_policy: never
+    container_name: ${STACK_ENV:?STACK_ENV is unset - run through make up local}-vm-worker
+    # The worker's name in `vm_jobs` and on its `language_vms` holds: the same after every restart, so a restarted
+    # worker finds its own unfinished jobs. A container's default host name is its id, new on every recreate.
+    hostname: ${STACK_ENV}-vm-worker
+    restart: unless-stopped
+    env_file:
+      - ${ENV_FILE:-.localhost.env}
+      - .db.env
+    environment:
+      USER: ${VM_WORKER_SSH_USER:?VM_WORKER_SSH_USER is unset - the VMs' login user, in the env file}
+      LOGNAME: ${VM_WORKER_SSH_USER}
+      VM_WORKER_MCP_FORWARD_TO: haproxy:80
+      # Not `prod`: the preparation sweep stays off on this stack.
+      STACK_ENV: ${STACK_ENV}
+    command:
+      - sh
+      - -ec
+      - |
+        gcloud auth activate-service-account --key-file=/run/vm-worker-key.json --quiet
+        exec bun --no-env-file src/harness/common/language-vm/vm-worker-starts-the-languages-vm-and-forwards-jobs-to-its-api.ts serve
+    volumes:
+      - ./.db.env:/kube-package/enterprise-deployment/.db.env:ro
+      - ./llm:/kube-package/enterprise-deployment/llm:ro
+      - ${VM_WORKER_KEY_FILE:?VM_WORKER_KEY_FILE is unset - the vm-worker service account key, in the env file}:/run/vm-worker-key.json:ro
+      - vm_worker_runs:/kube-package/can-be-deleted
+      - vm_worker_home:/root
+    networks:
+      - stack-net
+
+volumes:
+  vm_worker_runs:
+    name: ${COMPOSE_PROJECT_NAME:-bb-stack}_vm_worker_runs
+  vm_worker_home:
+    name: ${COMPOSE_PROJECT_NAME:-bb-stack}_vm_worker_home
