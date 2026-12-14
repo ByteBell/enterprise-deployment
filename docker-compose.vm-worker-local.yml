@@ -28,6 +28,10 @@ services:
     # The worker's name in `vm_jobs` and on its `language_vms` holds: the same after every restart, so a restarted
     # worker finds its own unfinished jobs. A container's default host name is its id, new on every recreate.
     hostname: ${STACK_ENV}-vm-worker
+    # On this laptop only: the every-stage backfill runs on the host and asks this worker for the code indexes it
+    # lacks (CODE_INDEX_VM_WORKER_URL=http://127.0.0.1:7071). Bound to localhost, never to the network.
+    ports:
+      - "127.0.0.1:7071:7071"
     restart: unless-stopped
     env_file:
       - ${ENV_FILE:-.localhost.env}
