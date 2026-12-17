@@ -88,7 +88,6 @@ If the page answers 503, the message says which of these is missing.
 
   - each indexed commit's source tree, which the MCP `the_receipts` tool reads back
   - generated spec pages
-  - conversation-memory snapshots, under the `conversation-ladybug/` prefix
 
 Either way the MCP server hands a whole file to an MCP client as a short-lived link: with `s3` a
 presigned URL on the bucket, with `local` a link it signs (key derived from `JWT_SECRET`) and serves
@@ -270,7 +269,7 @@ Only the monorepo's `make build` builds images. Everything else runs from this d
 # 1. At the monorepo root: check out each submodule's release branch, then build every image
 make build
 #    Produces <IMAGE_REGISTRY>/<IMAGE_REPO_PREFIX>/<IMAGE_REPO_NAME>:<service>-local
-#    for admin-dashboard, ingestion-engine, conversation-memory, mcp-server and public-agent.
+#    for admin-dashboard, ingestion-engine, mcp-server and public-agent.
 
 # 2. Here, with IMAGE_TAG=local in .localhost.env
 cd enterprise-deployment
@@ -308,7 +307,7 @@ make logs local s=knowledge-server                                     # one ser
 
 Replace `local` with `dev` or `prod` for the other environments.
 
-Service names: `knowledge-server`, `admin-server`, `email-dispatcher`, `conversation-memory`,
+Service names: `knowledge-server`, `admin-server`, `email-dispatcher`,
 `mcp-server-1` to `mcp-server-4`, `public-agent-1`, `public-agent-2`, `admin-dashboard`, `haproxy`,
 `redis` and `log-cleaner`. `local` also has `mongodb` and `neo4j`.
 

@@ -11,8 +11,6 @@
 #   package.json / bun.lock of a repository  → reinstall (source-deps), then restart that repository's
 #                                              services one at a time, so haproxy always has a replica.
 #   admin-dashboard public/                  → restart admin-dashboard (public/ is rendered at start).
-#   conversation-memory or a workspace       → rebuild its image and recreate it. It is bundled at build
-#   package it depends on                      time and runs under Node, so it cannot be mounted.
 #
 # Everything works off the files on disk, committed or not. The first pass only records where things
 # stand: `make up dev` has just applied all of it.
@@ -38,23 +36,6 @@ local_dbs() {
 fp() { find "$@" 2>/dev/null | sort | xargs -r stat -c '%n %s %Y' 2>/dev/null | md5sum | cut -d' ' -f1; }
 fp_deps() { fp "$1" -name node_modules -prune -o -type f \( -name package.json -o -name bun.lock \) -print; }
 
-# @bytebell/<name> lives at packages/<name>; follow `workspace:` dependencies from conversation-memory.
-memory_packages() {
-  todo=conversation-memory; seen=""
-  while [ -n "$todo" ]; do
-    p=${todo%% *}; [ "$todo" = "$p" ] && todo="" || todo=${todo#* }
-    case " $seen " in *" $p "*) continue ;; esac
-    seen="$seen $p"
-    for d in $(grep -oE '"@bytebell/[a-z0-9-]+": *"workspace:' "$IE/packages/$p/package.json" 2>/dev/null | sed -E 's#"@bytebell/([a-z0-9-]+)".*#\1#'); do
-      todo="$todo $d"
-    done
-  done
-  for p in $seen; do echo "$IE/packages/$p"; done
-}
-fp_memory() {
-  fp $(memory_packages) "$IE/package.json" "$IE/bun.lock" "$MONO/services/ingestion-engine/Dockerfile" \
-    -name node_modules -prune -o -type f -print
-}
 
 REPOS="ingestion-engine chat-mcp public-agent admin-dashboard"
 repo_dir() {
@@ -103,12 +84,11 @@ snapshot() {
   s_config=$(fp "$COMPOSE_PROJECT_DIR" -maxdepth 1 -type f \( -name '*.env' -o -name 'docker-compose*.yml' \) -print)
   s_llm=$(fp "$COMPOSE_PROJECT_DIR/llm" -maxdepth 1 -type f -name '*.env' -print)
   s_public=$(fp "$MONO/frontends/admin-dashboard/repo/public" -type f -print)
-  s_memory=$(fp_memory)
   for r in $REPOS; do eval "s_deps_$(echo "$r" | tr - _)=\$(fp_deps \"\$(repo_dir $r)\")"; done
 }
 
 snapshot
-p_config=$s_config; p_llm=$s_llm; p_public=$s_public; p_memory=$s_memory
+p_config=$s_config; p_llm=$s_llm; p_public=$s_public
 for r in $REPOS; do v=$(echo "$r" | tr - _); eval "p_deps_$v=\$s_deps_$v"; done
 log "watching every ${INTERVAL}s (project $COMPOSE_PROJECT_DIR)"
 
@@ -125,15 +105,6 @@ while sleep "$INTERVAL"; do
     # Recorded only once the install succeeds, so a broken lockfile is retried every tick.
     if [ "$now" != "$was" ] && reinstall "$r"; then eval "p_deps_$v=\$now"; fi
   done
-
-  if [ "$s_memory" != "$p_memory" ]; then
-    log "→ conversation-memory: source changed — rebuilding"
-    if compose build conversation-memory && compose up -d --no-deps conversation-memory; then
-      p_memory=$s_memory
-    else
-      log "✗ conversation-memory build failed — retrying next tick"
-    fi
-  fi
 
   if [ "$s_public" != "$p_public" ]; then
     log "→ admin-dashboard: public/ changed — restarting"

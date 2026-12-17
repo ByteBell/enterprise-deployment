@@ -17,7 +17,6 @@ services:
   knowledge-server: *local-db
   admin-server: *local-db
   email-dispatcher: *local-db
-  conversation-memory: *local-db
   mcp-server-1: *local-db
   mcp-server-2: *local-db
   mcp-server-3: *local-db

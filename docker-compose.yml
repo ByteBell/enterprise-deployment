@@ -268,38 +268,6 @@ services:
     networks:
       - stack-net
 
-  # ── Conversation Memory (embedded LadybugDB — SINGLE instance; durable volume + S3 snapshot) ──
-  # Behind a profile: prod leaves it out (its image cannot be rebuilt while LadybugDB's extension server
-  # returns 404 for the vector extension), dev and local turn it on (Makefile). A prod env file brings it
-  # back with COMPOSE_PROFILES=conversation-memory. mcp-server and ingestion-engine call it only when
-  # CONVERSATION_MEMORY_URL is set, so without it those calls are skipped.
-  conversation-memory:
-    profiles: ["conversation-memory"]
-    image: ${IMAGE_REGISTRY}/${IMAGE_REPO_PREFIX}/${IMAGE_REPO_NAME:-plumbline-containers}:conversation-memory-${IMAGE_TAG:-latest}
-    <<: *registry-image
-    container_name: ${STACK_ENV:?STACK_ENV is unset - run through make up dev|local|prod}-conversation-memory
-    restart: unless-stopped
-    env_file:
-      - ${ENV_FILE:-.dev.env}
-      - .db.env
-      - llm/${LLM_PROFILE}.env
-      - llm/ingest-${INGEST_PROFILE}.env
-      - llm/fallback-${FALLBACK_PROFILE}.env
-      - llm/agent-${AGENT_PROFILE}.env
-    environment:
-      NODE_ENV: ${NODE_ENV:-development}
-    volumes:
-      # Durable — the embedded DB is the source of memory; must survive deploys. S3 snapshot is a backstop.
-      - conversation-ladybug:/app/data/conversation-ladybug
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-    networks:
-      - stack-net
-
   # ── MCP Servers (4 replicas behind HAProxy) ─────────────────────────────────
   mcp-server-1:
     image: ${IMAGE_REGISTRY}/${IMAGE_REPO_PREFIX}/${IMAGE_REPO_NAME:-plumbline-containers}:mcp-server-${IMAGE_TAG:-latest}
@@ -508,9 +476,9 @@ services:
   # ── Precise Symbol Index (MCP over the tree-sitter + SCIP index on PostgreSQL) ──
   #
   # haproxy routes /symbol-index here. A compiled binary that writes nothing to disk: it reads the
-  # `scip_index`, `tree_sitter_index` and `lambdamart_results` databases on the postgres-db VM as
-  # `symbol_reader` (SCIP_INDEX_READER_PG_URL / TREE_SITTER_INDEX_READER_PG_URL /
-  # LAMBDAMART_RESULTS_READER_PG_URL in .db.env, the VM's internal address) and resolves the caller's
+  # `scip_index` and `tree_sitter_index` databases on the postgres-db VM as `symbol_reader`
+  # (SCIP_INDEX_READER_PG_URL / TREE_SITTER_INDEX_READER_PG_URL in .db.env, the VM's internal
+  # address) and resolves the caller's
   # MCP key in the admin database (MONGODB_URI, ADMIN_DATABASE_NAME, .db.env). It refuses to start
   # unless every database's tables are readable as that role.
   precise-symbol-index:
@@ -559,8 +527,6 @@ services:
 volumes:
   redis_data:
     name: ${COMPOSE_PROJECT_NAME:-bb-stack}_redis_data
-  conversation-ladybug:
-    name: ${COMPOSE_PROJECT_NAME:-bb-stack}_conversation-ladybug
   # `localhost` deployment only — see the mongodb / neo4j services. Only the local environment runs
   # MongoDB and Neo4j, so they and their volumes are named `local` whatever else runs.
   mongo_data:

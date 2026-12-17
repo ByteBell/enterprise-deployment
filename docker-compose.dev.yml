@@ -8,15 +8,14 @@
 # /src — the working tree as it is on disk, committed or not:
 #   - backends:        `bun --watch <entry>` restarts the process when any file it imports changes
 #   - admin-dashboard: the Vite dev server, so the browser hot-swaps modules (HMR through haproxy)
-# conversation-memory is the one exception, built here from the same working tree (see below).
 #
-# node_modules are NOT the host's. The host trees hold macOS builds (rollup, swc, libsql, ladybug
-# .node files) that cannot load in Linux, so every node_modules directory — nested ones included — is
+# node_modules are NOT the host's. The host trees hold macOS builds (rollup, swc, libsql .node
+# files) that cannot load in Linux, so every node_modules directory — nested ones included — is
 # covered by a named volume, and `source-deps` fills those volumes with `bun install` before anything
 # starts.
 #
 # What a save does not reload — a dependency change (package.json / bun.lock), an env-file, llm/ or
-# compose change, admin-dashboard public/, conversation-memory's source — `dev-watch` applies within a
+# compose change, admin-dashboard public/ — `dev-watch` applies within a
 # minute, recreating only what the change affects (dev-watch.sh). `make logs dev s=dev-watch`.
 #
 # `--no-env-file`: Bun otherwise auto-loads a .env from the working directory, and the service repos
@@ -105,18 +104,6 @@ services:
       - ui_nm:/src/node_modules
     tmpfs:
       - /src/public
-
-  # ── conversation-memory: built from the working tree, never pulled ──
-  # It runs under Node against the native LadybugDB addon (Bun cannot dlopen its extensions), bundled
-  # at build time — so it cannot run from a mount like the others. `make up dev` builds it, and
-  # dev-watch rebuilds it when its package or any workspace package it depends on changes.
-  conversation-memory:
-    image: plumbline-dev/conversation-memory:source
-    pull_policy: never
-    build:
-      context: ../services/ingestion-engine
-      dockerfile: Dockerfile
-      target: conversation-memory
 
   # ── dev-watch: applies, once a minute, the changes a save does not reload (dev-watch.sh) ──
   # The monorepo is mounted at its HOST path, so compose run in here resolves every bind mount to

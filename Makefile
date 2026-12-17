@@ -65,11 +65,6 @@ VM_WORKER_LOCAL_ON := $(if $(filter localhost,$(BB_ENV)),$(shell grep -qE '^[[:s
 TLS_ON           := $(if $(filter prod,$(BB_ENV)),$(shell grep -qE '^[[:space:]]*TLS_CERT_FILE=.' $(ENV_FILE) 2>/dev/null && echo yes))
 COMPOSE_FILE     := docker-compose.yml$(if $(filter prod,$(BB_ENV)),,:docker-compose.stack-settings.yml:docker-compose.postgres-iap-tunnel.yml)$(if $(filter dev,$(BB_ENV)),:docker-compose.dev.yml)$(if $(LOCAL_DB_ENV_FILE),:docker-compose.local-db.yml)$(if $(filter localhost,$(BB_ENV)),:docker-compose.local-storage.yml)$(if $(VM_WORKER_ON),:docker-compose.vm-worker.yml)$(if $(VM_WORKER_LOCAL_ON),:docker-compose.vm-worker-local.yml)$(if $(TLS_ON),:docker-compose.tls.yml)
 export COMPOSE_FILE
-# conversation-memory sits behind a compose profile (docker-compose.yml): dev and local run it, prod does
-# not. Not exported for prod, so a prod env file's own COMPOSE_PROFILES=conversation-memory still counts.
-ifneq ($(BB_ENV),prod)
-export COMPOSE_PROFILES := conversation-memory
-endif
 
 # Read the selected files only to sanity-check them and to print what is running. Compose reads them
 # itself for ${VAR} substitution, which is why no target has to pass IMAGE_TAG along.
@@ -400,10 +395,6 @@ ifneq ($(LOCAL_DBS),)
 	  created) echo "✓ MongoDB user from MONGODB_URI created";; \
 	  *) echo "✗ MongoDB rejects the user and password in MONGODB_URI ($$r) — put back the password the database was created with"; exit 1;; \
 	esac
-endif
-ifeq ($(BB_ENV),dev)
-	@# conversation-memory is the one service built rather than mounted: it runs under Node.
-	$(COMPOSE) build conversation-memory
 endif
 	$(ROLL)
 	@echo ""

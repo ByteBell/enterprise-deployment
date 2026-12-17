@@ -158,7 +158,6 @@ One HAProxy in front, a handful of services behind it, all on one Docker network
 | `knowledge-server` | Ingestion — clones repositories, analyses them, writes the graph | `/api/knowledge/*` |
 | `mcp-server-1…4` | Serves the knowledge graph to editors and agents over MCP | `/mcp` |
 | `public-agent-1,2` | Answers questions about repositories you have published | `/api/v1/public/agent/*` |
-| `conversation-memory` | Chat memory (single instance — it owns an embedded database) | internal |
 | `email-dispatcher` | Outbound mail | internal |
 | `redis` | Job queues, caches, rate-limit counters | loopback only |
 | `log-cleaner` | Deletes logs older than 7 days | — |
@@ -655,7 +654,7 @@ Check `df -i` first. See the disk section above.
 Application data lives in your MongoDB, your Neo4j and your S3 bucket (or `./temp` with
 `FILE_STORAGE_BACKEND=local`) — back those up as you would any database.
 
-On the host itself, these Docker volumes hold state: `redis_data` (queues in flight),
-`conversation-ladybug` (chat memory). Under `localhost`,
+On the host itself, these Docker volumes hold state: `redis_data` (queues in flight).
+Under `localhost`,
 `mongo_data` and `neo4j_data` are the databases themselves — there is no copy anywhere else.
 `make down` keeps them; `docker compose down -v` destroys them.
