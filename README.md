@@ -325,7 +325,7 @@ the page overwrites that file.
 Name the profiles in your env file:
 
 ```
-LLM_PROFILE=gemini
+LLM_PROFILE=baseten
 INGEST_PROFILE=baseten
 FALLBACK_PROFILE=openrouter
 AGENT_PROFILE=baseten
