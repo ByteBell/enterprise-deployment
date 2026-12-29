@@ -14,7 +14,7 @@
 # Credentials: the host user's own gcloud login, mounted read-only. Only the login files are copied
 # into the container (the folder also holds gigabytes of logs and gcloud's own virtualenv), so the
 # container's token refreshes never write to the host's folder. The login must be allowed to open an
-# IAP tunnel to postgres-db, as the harness's Stage 2 tunnel already is (harness_experiment/fourstages/steps.md).
+# IAP tunnel to postgres-db, as the harness's Stage 2 tunnel already is (services/public-agent/src/harness/best-so-far/stages/steps.md).
 services:
   postgres-iap-tunnel:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
