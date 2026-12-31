@@ -50,8 +50,6 @@ STACK_ENV     := $(if $(filter localhost,$(BB_ENV)),local,$(BB_ENV))
 export STACK_ENV
 # local and dev also get the Stack Settings page (docker-compose.stack-settings.yml mounts the Docker
 # socket into admin-server); prod never does.
-# local and dev also get the IAP tunnel to the postgres-db VM (docker-compose.postgres-iap-tunnel.yml): prod
-# runs inside that VM's network and dials it directly, so it never does either.
 # dev adds docker-compose.dev.yml, which runs the monorepo's source in place of the images.
 # local adds docker-compose.local-storage.yml, which mounts temp/ into public-agent for its local archive.
 # prod adds docker-compose.vm-worker.yml only when its env file sets VM_WORKER_SSH_USER (the GCP application
@@ -63,7 +61,7 @@ VM_WORKER_ON     := $(if $(filter prod,$(BB_ENV)),$(shell grep -qE '^[[:space:]]
 VM_WORKER_LOCAL_ON := $(if $(filter localhost,$(BB_ENV)),$(shell grep -qE '^[[:space:]]*VM_WORKER_KEY_FILE=.' $(ENV_FILE) 2>/dev/null && echo yes))
 # prod adds docker-compose.tls.yml (HTTPS on haproxy) only when its env file sets TLS_CERT_FILE.
 TLS_ON           := $(if $(filter prod,$(BB_ENV)),$(shell grep -qE '^[[:space:]]*TLS_CERT_FILE=.' $(ENV_FILE) 2>/dev/null && echo yes))
-COMPOSE_FILE     := docker-compose.yml$(if $(filter prod,$(BB_ENV)),,:docker-compose.stack-settings.yml:docker-compose.postgres-iap-tunnel.yml)$(if $(filter dev,$(BB_ENV)),:docker-compose.dev.yml)$(if $(LOCAL_DB_ENV_FILE),:docker-compose.local-db.yml)$(if $(filter localhost,$(BB_ENV)),:docker-compose.local-storage.yml)$(if $(VM_WORKER_ON),:docker-compose.vm-worker.yml)$(if $(VM_WORKER_LOCAL_ON),:docker-compose.vm-worker-local.yml)$(if $(TLS_ON),:docker-compose.tls.yml)
+COMPOSE_FILE     := docker-compose.yml$(if $(filter prod,$(BB_ENV)),,:docker-compose.stack-settings.yml)$(if $(filter dev,$(BB_ENV)),:docker-compose.dev.yml)$(if $(LOCAL_DB_ENV_FILE),:docker-compose.local-db.yml)$(if $(filter localhost,$(BB_ENV)),:docker-compose.local-storage.yml)$(if $(VM_WORKER_ON),:docker-compose.vm-worker.yml)$(if $(VM_WORKER_LOCAL_ON),:docker-compose.vm-worker-local.yml)$(if $(TLS_ON),:docker-compose.tls.yml)
 export COMPOSE_FILE
 
 # Read the selected files only to sanity-check them and to print what is running. Compose reads them
